@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="zh-TW">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>翻翻樂記憶遊戲</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+      height: 100%;
+      overflow: hidden;
+    }
+    
+    html {
+      height: 100%;
+    }
+    
+    .game-container {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 24px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    
+    .game-title {
+      font-size: 36px;
+      font-weight: bold;
+      color: #ffffff;
+      margin: 0 0 16px 0;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+    }
+    
+    .stats {
+      display: flex;
+      justify-content: center;
+      gap: 32px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    
+    .stat-item {
+      background: rgba(255, 255, 255, 0.2);
+      padding: 12px 24px;
+      border-radius: 12px;
+      backdrop-filter: blur(10px);
+    }
+    
+    .stat-label {
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.9);
+      margin-bottom: 4px;
+    }
+    
+    .stat-value {
+      font-size: 24px;
+      font-weight: bold;
+      color: #ffffff;
+    }
+    
+    .game-board {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      max-width: 600px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    
+    .card {
+      aspect-ratio: 1;
+      background: #ffffff;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+      position: relative;
+      transform-style: preserve-3d;
+    }
+    
+    .card:hover:not(.flipped):not(.matched) {
+      transform: translateY(-4px);
+      box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+    }
+    
+    .card.flipped {
+      background: #ffd700;
+      transform: rotateY(180deg);
+    }
+    
+    .card.matched {
+      background: #4ade80;
+      cursor: default;
+      animation: matchPulse 0.5s ease;
+    }
+    
+    .card-front, .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backface-visibility: hidden;
+      border-radius: 12px;
+    }
+    
+    .card-front {
+      background: #ffffff;
+      font-size: 48px;
+    }
+    
+    .card-back {
+      background: #ffd700;
+      transform: rotateY(180deg);
+    }
+    
+    .card-icon {
+      font-size: 64px;
+    }
+    
+    @keyframes matchPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+    
+    .controls {
+      text-align: center;
+      margin-top: 20px;
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    
+    .btn {
+      background: #ffffff;
+      color: #667eea;
+      border: none;
+      padding: 14px 32px;
+      border-radius: 24px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    
+    .btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+      background: #f0f0f0;
+    }
+    
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.7);
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    
+    .modal.show {
+      display: flex;
+    }
+    
+    .modal-content {
+      background: #ffffff;
+      padding: 40px;
+      border-radius: 20px;
+      text-align: center;
+      max-width: 500px;
+      max-height: 80%;
+      overflow-y: auto;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    }
+    
+    .modal-title {
+      font-size: 32px;
+      color: #667eea;
+      margin: 0 0 16px 0;
+      font-weight: bold;
+    }
+    
+    .modal-stats {
+      font-size: 18px;
+      color: #666666;
+      margin-bottom: 24px;
+    }
+    
+    .name-input-container {
+      margin-bottom: 24px;
+    }
+    
+    .name-input {
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+      border: 2px solid #667eea;
+      border-radius: 8px;
+      box-sizing: border-box;
+      font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+    }
+    
+    .name-label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 16px;
+      color: #333333;
+      font-weight: bold;
+    }
+    
+    .modal-btn {
+      background: #667eea;
+      color: #ffffff;
+      border: none;
+      padding: 14px 32px;
+      border-radius: 24px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      margin: 0 8px;
+    }
+    
+    .modal-btn:hover {
+      background: #5568d3;
+      transform: translateY(-2px);
+    }
+    
+    .modal-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    
+    .leaderboard-table {
+      width: 100%;
+      margin-top: 20px;
+      border-collapse: collapse;
+    }
+    
+    .leaderboard-table th {
+      background: #667eea;
+      color: #ffffff;
+      padding: 12px;
+      font-weight: bold;
+    }
+    
+    .leaderboard-table td {
+      padding: 12px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    
+    .leaderboard-table tr:hover {
+      background: #f5f5f5;
+    }
+    
+    .rank-medal {
+      font-size: 20px;
+    }
+    
+    .empty-leaderboard {
+      padding: 40px;
+      color: #999999;
+      font-size: 16px;
+    }
+    
+    .loading {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #667eea;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body>
+  <main class="game-container">
+   <header class="header">
+    <h1 class="game-title" id="gameTitle">🎮 翻翻樂記憶遊戲</h1>
+    <div class="stats">
+     <div class="stat-item">
+      <div class="stat-label">
+       翻牌次數
+      </div>
+      <div class="stat-value" id="moves">
+       0
+      </div>
+     </div>
+     <div class="stat-item">
+      <div class="stat-label">
+       配對成功
+      </div>
+      <div class="stat-value" id="matches">
+       0/8
+      </div>
+     </div>
+     <div class="stat-item">
+      <div class="stat-label">
+       時間
+      </div>
+      <div class="stat-value" id="timer">
+       0秒
+      </div>
+     </div>
+     <div class="stat-item">
+      <div class="stat-label">
+       剩餘提示
+      </div>
+      <div class="stat-value" id="hintCount">
+       3
+      </div>
+     </div>
+    </div>
+   </header>
+   <div class="game-board" id="gameBoard"></div>
+   <div class="controls"><button class="btn" id="hintBtn">💡 提示</button> <button class="btn" id="leaderboardBtn">🏆 排行榜</button> <button class="btn" id="restartBtn">🔄 重新開始</button>
+   </div>
+  </main>
+  <div class="modal" id="winModal">
+   <div class="modal-content">
+    <div class="modal-title" id="winMessage">
+     🎉 恭喜過關！
+    </div>
+    <div class="modal-stats" id="winStats"></div>
+    <div class="name-input-container"><label for="playerName" class="name-label">輸入你的名字：</label> <input type="text" id="playerName" class="name-input" placeholder="請輸入名字" maxlength="20">
+    </div><button class="modal-btn" id="saveScoreBtn" disabled> <span id="saveScoreBtnText">儲存成績</span> </button> <button class="modal-btn" id="playAgainBtn">再玩一次</button>
+   </div>
+  </div>
+  <div class="modal" id="leaderboardModal">
+   <div class="modal-content">
+    <div class="modal-title">
+     🏆 排行榜
+    </div>
+    <div id="leaderboardContent"></div><button class="modal-btn" id="closeLeaderboardBtn">關閉</button>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      game_title: "🎮 翻翻樂記憶遊戲",
+      win_message: "🎉 恭喜過關！",
+      restart_button_text: "🔄 重新開始",
+      hint_button_text: "💡 提示",
+      background_color: "#667eea",
+      card_color: "#ffffff",
+      flipped_card_color: "#ffd700",
+      matched_card_color: "#4ade80",
+      button_color: "#ffffff",
+      font_family: "Microsoft JhengHei"
+    };
+
+    let config = { ...defaultConfig };
+    
+    const emojis = ['🌿', '🍄', '🫚', '🧄', '🌰', '🥜', '🫘', '🌾'];
+    let cards = [];
+    let flippedCards = [];
+    let matchedPairs = 0;
+    let moves = 0;
+    let timer = 0;
+    let timerInterval = null;
+    let isProcessing = false;
+    let hintsRemaining = 3;
+    let leaderboardData = [];
+    let isSaving = false;
+
+    const dataHandler = {
+      onDataChanged(data) {
+        leaderboardData = data.sort((a, b) => {
+          if (a.time !== b.time) return a.time - b.time;
+          return a.moves - b.moves;
+        });
+        renderLeaderboard();
+      }
+    };
+
+    async function initDataSdk() {
+      if (window.dataSdk) {
+        const result = await window.dataSdk.init(dataHandler);
+        if (!result.isOk) {
+          console.error("Failed to initialize data SDK");
+        }
+      }
+    }
+
+    function initGame() {
+      const gameBoard = document.getElementById('gameBoard');
+      gameBoard.innerHTML = '';
+      
+      cards = [...emojis, ...emojis]
+        .sort(() => Math.random() - 0.5)
+        .map((emoji, index) => ({
+          id: index,
+          emoji: emoji,
+          flipped: false,
+          matched: false
+        }));
+      
+      cards.forEach(card => {
+        const cardElement = document.createElement('div');
+        cardElement.className = 'card';
+        cardElement.dataset.id = card.id;
+        cardElement.innerHTML = `
+          <div class="card-front">❓</div>
+          <div class="card-back">
+            <span class="card-icon">${card.emoji}</span>
+          </div>
+        `;
+        cardElement.addEventListener('click', () => flipCard(card.id));
+        gameBoard.appendChild(cardElement);
+      });
+      
+      flippedCards = [];
+      matchedPairs = 0;
+      moves = 0;
+      timer = 0;
+      isProcessing = false;
+      hintsRemaining = 3;
+      
+      updateStats();
+      updateHintButton();
+      
+      if (timerInterval) {
+        clearInterval(timerInterval);
+      }
+      
+      document.getElementById('winModal').classList.remove('show');
+      document.getElementById('playerName').value = '';
+      document.getElementById('saveScoreBtn').disabled = true;
+    }
+
+    function flipCard(cardId) {
+      if (isProcessing) return;
+      
+      const card = cards.find(c => c.id === cardId);
+      if (!card || card.flipped || card.matched) return;
+      
+      if (flippedCards.length >= 2) return;
+      
+      if (moves === 0 && !timerInterval) {
+        startTimer();
+      }
+      
+      card.flipped = true;
+      flippedCards.push(card);
+      
+      const cardElement = document.querySelector(`[data-id="${cardId}"]`);
+      cardElement.classList.add('flipped');
+      
+      if (flippedCards.length === 2) {
+        moves++;
+        updateStats();
+        checkMatch();
+      }
+    }
+
+    function checkMatch() {
+      isProcessing = true;
+      const [card1, card2] = flippedCards;
+      
+      if (card1.emoji === card2.emoji) {
+        setTimeout(() => {
+          card1.matched = true;
+          card2.matched = true;
+          
+          const cardElement1 = document.querySelector(`[data-id="${card1.id}"]`);
+          const cardElement2 = document.querySelector(`[data-id="${card2.id}"]`);
+          
+          cardElement1.classList.add('matched');
+          cardElement2.classList.add('matched');
+          
+          matchedPairs++;
+          updateStats();
+          
+          flippedCards = [];
+          isProcessing = false;
+          
+          if (matchedPairs === emojis.length) {
+            endGame();
+          }
+        }, 500);
+      } else {
+        setTimeout(() => {
+          card1.flipped = false;
+          card2.flipped = false;
+          
+          const cardElement1 = document.querySelector(`[data-id="${card1.id}"]`);
+          const cardElement2 = document.querySelector(`[data-id="${card2.id}"]`);
+          
+          cardElement1.classList.remove('flipped');
+          cardElement2.classList.remove('flipped');
+          
+          flippedCards = [];
+          isProcessing = false;
+        }, 1000);
+      }
+    }
+
+    function startTimer() {
+      timerInterval = setInterval(() => {
+        timer++;
+        updateStats();
+      }, 1000);
+    }
+
+    function updateStats() {
+      document.getElementById('moves').textContent = moves;
+      document.getElementById('matches').textContent = `${matchedPairs}/${emojis.length}`;
+      document.getElementById('timer').textContent = `${timer}秒`;
+      document.getElementById('hintCount').textContent = hintsRemaining;
+    }
+
+    function endGame() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      
+      const winMessage = config.win_message || defaultConfig.win_message;
+      document.getElementById('winMessage').textContent = winMessage;
+      document.getElementById('winStats').textContent = 
+        `你用了 ${moves} 次翻牌和 ${timer} 秒完成遊戲！`;
+      document.getElementById('winModal').classList.add('show');
+    }
+
+    function updateHintButton() {
+      const hintBtn = document.getElementById('hintBtn');
+      hintBtn.disabled = hintsRemaining <= 0;
+    }
+
+    function useHint() {
+      if (hintsRemaining <= 0 || isProcessing) return;
+      
+      const unmatchedCards = cards.filter(card => !card.matched && !card.flipped);
+      if (unmatchedCards.length < 2) return;
+      
+      const emojiGroups = {};
+      unmatchedCards.forEach(card => {
+        if (!emojiGroups[card.emoji]) {
+          emojiGroups[card.emoji] = [];
+        }
+        emojiGroups[card.emoji].push(card);
+      });
+      
+      let pairToShow = null;
+      for (let emoji in emojiGroups) {
+        if (emojiGroups[emoji].length >= 2) {
+          pairToShow = emojiGroups[emoji].slice(0, 2);
+          break;
+        }
+      }
+      
+      if (!pairToShow) return;
+      
+      hintsRemaining--;
+      updateStats();
+      updateHintButton();
+      
+      isProcessing = true;
+      pairToShow.forEach(card => {
+        card.flipped = true;
+        const cardElement = document.querySelector(`[data-id="${card.id}"]`);
+        cardElement.classList.add('flipped');
+      });
+      
+      setTimeout(() => {
+        pairToShow.forEach(card => {
+          card.flipped = false;
+          const cardElement = document.querySelector(`[data-id="${card.id}"]`);
+          cardElement.classList.remove('flipped');
+        });
+        isProcessing = false;
+      }, 1500);
+    }
+
+    function renderLeaderboard() {
+      const content = document.getElementById('leaderboardContent');
+      
+      if (leaderboardData.length === 0) {
+        content.innerHTML = '<div class="empty-leaderboard">還沒有任何記錄<br>快來挑戰第一名吧！</div>';
+        return;
+      }
+      
+      const medals = ['🥇', '🥈', '🥉'];
+      let html = '<table class="leaderboard-table"><thead><tr><th>排名</th><th>玩家</th><th>翻牌次數</th><th>時間</th></tr></thead><tbody>';
+      
+      leaderboardData.slice(0, 10).forEach((record, index) => {
+        const rank = index < 3 ? `<span class="rank-medal">${medals[index]}</span>` : index + 1;
+        html += `<tr>
+          <td>${rank}</td>
+          <td>${record.player_name}</td>
+          <td>${record.moves}</td>
+          <td>${record.time}秒</td>
+        </tr>`;
+      });
+      
+      html += '</tbody></table>';
+      content.innerHTML = html;
+    }
+
+    async function saveScore() {
+      const playerName = document.getElementById('playerName').value.trim();
+      if (!playerName || isSaving) return;
+      
+      if (leaderboardData.length >= 999) {
+        const saveScoreBtnText = document.getElementById('saveScoreBtnText');
+        saveScoreBtnText.textContent = '排行榜已滿';
+        return;
+      }
+      
+      isSaving = true;
+      const saveScoreBtn = document.getElementById('saveScoreBtn');
+      const saveScoreBtnText = document.getElementById('saveScoreBtnText');
+      saveScoreBtn.disabled = true;
+      saveScoreBtnText.innerHTML = '<span class="loading"></span>';
+      
+      const result = await window.dataSdk.create({
+        player_name: playerName,
+        moves: moves,
+        time: timer,
+        timestamp: new Date().toISOString()
+      });
+      
+      isSaving = false;
+      
+      if (result.isOk) {
+        saveScoreBtnText.textContent = '✓ 已儲存';
+        setTimeout(() => {
+          document.getElementById('winModal').classList.remove('show');
+        }, 1000);
+      } else {
+        saveScoreBtnText.textContent = '儲存失敗';
+        saveScoreBtn.disabled = false;
+        setTimeout(() => {
+          saveScoreBtnText.textContent = '儲存成績';
+        }, 2000);
+      }
+    }
+
+    document.getElementById('playerName').addEventListener('input', (e) => {
+      const saveScoreBtn = document.getElementById('saveScoreBtn');
+      saveScoreBtn.disabled = e.target.value.trim() === '';
+    });
+
+    document.getElementById('saveScoreBtn').addEventListener('click', saveScore);
+    document.getElementById('hintBtn').addEventListener('click', useHint);
+    document.getElementById('restartBtn').addEventListener('click', initGame);
+    document.getElementById('playAgainBtn').addEventListener('click', initGame);
+    document.getElementById('leaderboardBtn').addEventListener('click', () => {
+      document.getElementById('leaderboardModal').classList.add('show');
+    });
+    document.getElementById('closeLeaderboardBtn').addEventListener('click', () => {
+      document.getElementById('leaderboardModal').classList.remove('show');
+    });
+
+    async function onConfigChange(newConfig) {
+      const gameTitle = document.getElementById('gameTitle');
+      const restartBtn = document.getElementById('restartBtn');
+      const hintBtn = document.getElementById('hintBtn');
+      const gameContainer = document.querySelector('.game-container');
+      const allCards = document.querySelectorAll('.card');
+      const buttons = document.querySelectorAll('.btn');
+      
+      const customFont = newConfig.font_family || defaultConfig.font_family;
+      const baseFontStack = 'Microsoft JhengHei, PingFang TC, sans-serif';
+      document.body.style.fontFamily = `${customFont}, ${baseFontStack}`;
+      
+      gameTitle.textContent = newConfig.game_title || defaultConfig.game_title;
+      restartBtn.textContent = newConfig.restart_button_text || defaultConfig.restart_button_text;
+      hintBtn.textContent = newConfig.hint_button_text || defaultConfig.hint_button_text;
+      
+      const bgColor = newConfig.background_color || defaultConfig.background_color;
+      gameContainer.style.background = `linear-gradient(135deg, ${bgColor} 0%, ${adjustColor(bgColor, -20)} 100%)`;
+      
+      const cardColor = newConfig.card_color || defaultConfig.card_color;
+      allCards.forEach(card => {
+        if (!card.classList.contains('flipped') && !card.classList.contains('matched')) {
+          card.style.background = cardColor;
+          const cardFront = card.querySelector('.card-front');
+          if (cardFront) {
+            cardFront.style.background = cardColor;
+          }
+        }
+      });
+      
+      const flippedColor = newConfig.flipped_card_color || defaultConfig.flipped_card_color;
+      const flippedCards = document.querySelectorAll('.card.flipped:not(.matched)');
+      flippedCards.forEach(card => {
+        card.style.background = flippedColor;
+        const cardBack = card.querySelector('.card-back');
+        if (cardBack) {
+          cardBack.style.background = flippedColor;
+        }
+      });
+      
+      const matchedColor = newConfig.matched_card_color || defaultConfig.matched_card_color;
+      const matchedCards = document.querySelectorAll('.card.matched');
+      matchedCards.forEach(card => {
+        card.style.background = matchedColor;
+      });
+      
+      const buttonColor = newConfig.button_color || defaultConfig.button_color;
+      buttons.forEach(button => {
+        if (!button.disabled) {
+          button.style.background = buttonColor;
+        }
+      });
+    }
+
+    function adjustColor(color, percent) {
+      const num = parseInt(color.replace("#",""), 16);
+      const amt = Math.round(2.55 * percent);
+      const R = (num >> 16) + amt;
+      const G = (num >> 8 & 0x00FF) + amt;
+      const B = (num & 0x0000FF) + amt;
+      return "#" + (0x1000000 + (R<255?R<1?0:R:255)*0x10000 +
+        (G<255?G<1?0:G:255)*0x100 + (B<255?B<1?0:B:255))
+        .toString(16).slice(1);
+    }
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => {
+                config.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            },
+            {
+              get: () => config.card_color || defaultConfig.card_color,
+              set: (value) => {
+                config.card_color = value;
+                window.elementSdk.setConfig({ card_color: value });
+              }
+            },
+            {
+              get: () => config.flipped_card_color || defaultConfig.flipped_card_color,
+              set: (value) => {
+                config.flipped_card_color = value;
+                window.elementSdk.setConfig({ flipped_card_color: value });
+              }
+            },
+            {
+              get: () => config.matched_card_color || defaultConfig.matched_card_color,
+              set: (value) => {
+                config.matched_card_color = value;
+                window.elementSdk.setConfig({ matched_card_color: value });
+              }
+            },
+            {
+              get: () => config.button_color || defaultConfig.button_color,
+              set: (value) => {
+                config.button_color = value;
+                window.elementSdk.setConfig({ button_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (value) => {
+              config.font_family = value;
+              window.elementSdk.setConfig({ font_family: value });
+            }
+          },
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["game_title", config.game_title || defaultConfig.game_title],
+          ["win_message", config.win_message || defaultConfig.win_message],
+          ["restart_button_text", config.restart_button_text || defaultConfig.restart_button_text],
+          ["hint_button_text", config.hint_button_text || defaultConfig.hint_button_text]
+        ])
+      });
+      
+      config = window.elementSdk.config;
+    }
+
+    initDataSdk();
+    initGame();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'99d79aa6a6ed8265',t:'MTc2Mjk2NzAyMS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
